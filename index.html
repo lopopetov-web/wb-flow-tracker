@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WB Flow — Трекер задач для команды Wildberries</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .kanban-col {
+      min-height: 360px;
+    }
+    .drag-over {
+      outline: 2px dashed #6366f1;
+      background-color: #eef2ff;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all"></div>
+
+  <!-- Login / Role Selection Screen -->
+  <div id="loginScreen" class="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0B2E4F] via-[#123D66] to-[#1E1B4B] p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 sm:p-8 shadow-2xl border border-white/10">
+      <div class="mb-6 flex items-center gap-3.5">
+        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#6D28D9] to-[#00A9A5] text-white shadow-md">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-[#0B2E4F] tracking-tight">WB Flow</h1>
+          <p class="text-xs font-medium text-slate-500">Таск-трекер для команды селлера Wildberries</p>
+        </div>
+      </div>
+
+      <p class="mb-4 text-sm text-slate-600">Выберите профиль для входа в рабочую область (демо-доступ без пароля):</p>
+
+      <div class="space-y-3">
+        <button id="loginAdminBtn" class="w-full flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-indigo-500 hover:bg-indigo-50/40 transition">
+          <div>
+            <div class="font-semibold text-slate-900">Анна Волкова</div>
+            <div class="text-xs text-slate-500">Руководитель • Полный доступ к доскам и WB-синхронизации</div>
+          </div>
+          <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-700">Админ</span>
+        </button>
+
+        <button id="loginManagerBtn" class="w-full flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-emerald-500 hover:bg-emerald-50/40 transition">
+          <div>
+            <div class="font-semibold text-slate-900">Илья Морозов</div>
+            <div class="text-xs text-slate-500">Менеджер WB • Работа с задачами, статусами и комментариями</div>
+          </div>
+          <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">Сотрудник</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col md:flex-row">
+
+    <!-- Mobile Top Bar -->
+    <header class="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+      <div class="flex items-center gap-2.5">
+        <button id="mobileMenuBtn" class="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100" aria-label="Открыть меню">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <span class="font-bold text-slate-900">WB Flow</span>
+      </div>
+      <span id="mobileRoleBadge" class="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-700"></span>
+    </header>
+
+    <!-- Sidebar Backdrop (mobile) -->
+    <div id="sidebarBackdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 md:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-[#0B2E4F] text-white transition-transform md:static md:translate-x-0">
+      <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#00A9A5] text-white shadow-sm">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-bold text-white leading-tight tracking-tight">WB Flow</div>
+            <div class="text-[11px] text-teal-300/90">Трекер селлера WB</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="rounded-lg p-1 text-slate-300 hover:bg-white/10 md:hidden" aria-label="Закрыть меню">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-3 py-4">
+        <div class="mb-2 flex items-center justify-between px-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Доски проектов</span>
+          <button id="newBoardBtn" class="rounded-md px-2 py-0.5 text-xs font-semibold text-teal-300 hover:bg-white/10">+ Доска</button>
+        </div>
+        <nav id="boardList" class="space-y-1"></nav>
+      </div>
+
+      <div class="border-t border-white/10 p-4 space-y-3 bg-[#08223B]">
+        <div class="flex items-center justify-between">
+          <div class="min-w-0">
+            <div id="currentUserName" class="truncate text-sm font-semibold text-white"></div>
+            <div id="currentUserRole" class="text-xs text-slate-300"></div>
+          </div>
+          <button id="logoutBtn" class="rounded-lg border border-white/20 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10">Выйти</button>
+        </div>
+        <button id="resetDemoBtn" class="w-full rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/20 transition">Сбросить демо-данные</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <!-- Board Header -->
+      <div class="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="boardTitle" class="text-xl font-bold text-slate-900"></h2>
+              <span id="boardCountBadge" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"></span>
+            </div>
+            <p id="boardDesc" class="mt-0.5 text-sm text-slate-500"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- View Switcher -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-1">
+              <button id="viewTableBtn" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition">Таблица</button>
+              <button id="viewKanbanBtn" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition">Канбан</button>
+            </div>
+
+            <button id="syncWbBtn" class="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition">
+              <span>↻</span> Синхронизировать WB (демо)
+            </button>
+
+            <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+              ↓ Экспорт CSV
+            </button>
+
+            <button id="addTaskBtn" class="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition shadow-sm">
+              + Задача
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters Toolbar -->
+        <div class="mt-4 flex flex-wrap items-center gap-2.5">
+          <input id="searchInput" type="text" placeholder="Поиск по задаче или артикулу WB..." class="w-full sm:w-64 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none" />
+
+          <select id="filterStatus" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <option value="all">Все статусы</option>
+            <option value="Новые">Новые</option>
+            <option value="В работе">В работе</option>
+            <option value="На проверке">На проверке</option>
+            <option value="Готово">Готово</option>
+          </select>
+
+          <select id="filterPriority" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <option value="all">Все приоритеты</option>
+            <option value="Критический">Критический</option>
+            <option value="Высокий">Высокий</option>
+            <option value="Средний">Средний</option>
+            <option value="Низкий">Низкий</option>
+          </select>
+
+          <select id="filterAssignee" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <option value="all">Все исполнители</option>
+          </select>
+
+          <label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="filterOverdue" type="checkbox" class="rounded text-rose-600" />
+            <span>Только просроченные</span>
+          </label>
+
+          <label class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 cursor-pointer">
+            <input id="filterMyTasks" type="checkbox" class="rounded text-indigo-600" />
+            <span>Только мои задачи</span>
+          </label>
+        </div>
+
+        <!-- Mini KPI Summary -->
+        <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+            <div class="text-[11px] font-medium text-slate-500">Всего на доске</div>
+            <div id="kpiTotal" class="mt-0.5 text-lg font-bold text-slate-900">0</div>
+          </div>
+          <div class="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3.5 py-2.5">
+            <div class="text-[11px] font-medium text-indigo-600">В работе</div>
+            <div id="kpiInProgress" class="mt-0.5 text-lg font-bold text-indigo-700">0</div>
+          </div>
+          <div class="rounded-xl border border-rose-100 bg-rose-50/50 px-3.5 py-2.5">
+            <div class="text-[11px] font-medium text-rose-600">Просрочено</div>
+            <div id="kpiOverdue" class="mt-0.5 text-lg font-bold text-rose-700">0</div>
+          </div>
+          <div class="rounded-xl border border-purple-100 bg-purple-50/50 px-3.5 py-2.5">
+            <div class="text-[11px] font-medium text-purple-700">Дефицит WB (&le; 10 шт.)</div>
+            <div id="kpiLowStock" class="mt-0.5 text-lg font-bold text-purple-800">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content Area -->
+      <div class="flex-1 overflow-auto p-4 sm:p-6">
+        <!-- Table View -->
+        <div id="tableView" class="hidden">
+          <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <table class="w-full min-w-[820px] border-collapse text-left text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <th class="px-4 py-3">Задача</th>
+                  <th class="px-3 py-3">Статус</th>
+                  <th class="px-3 py-3">Приоритет</th>
+                  <th class="px-3 py-3">Исполнитель</th>
+                  <th class="px-3 py-3">Дедлайн</th>
+                  <th class="px-3 py-3 text-purple-700">Артикул WB</th>
+                  <th class="px-3 py-3 text-purple-700">Остаток WB</th>
+                  <th class="px-3 py-3 text-center">Комм.</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="emptyState" class="hidden mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            По выбранным фильтрам задач не найдено.
+          </div>
+        </div>
+
+        <!-- Kanban View -->
+        <div id="kanbanView" class="hidden grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Create Task Modal -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Новая задача</h3>
+        <button id="closeTaskModalBtn" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form id="createTaskForm" class="space-y-3.5">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Название задачи *</label>
+          <input id="newTaskTitle" required type="text" placeholder="Например: Обновить инфографику карточки" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Описание</label>
+          <textarea id="newTaskDesc" rows="2" placeholder="Что нужно сделать..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Исполнитель</label>
+            <select id="newTaskAssignee" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Приоритет</label>
+            <select id="newTaskPriority" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+              <option value="Средний">Средний</option>
+              <option value="Высокий">Высокий</option>
+              <option value="Критический">Критический</option>
+              <option value="Низкий">Низкий</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Дедлайн</label>
+            <input id="newTaskDeadline" type="date" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Артикул WB (SKU)</label>
+            <input id="newTaskSku" type="text" placeholder="WB-10482910" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelTaskModalBtn" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Отмена</button>
+          <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Board Modal -->
+  <div id="boardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Создать доску</h3>
+        <button id="closeBoardModalBtn" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form id="createBoardForm" class="space-y-3.5">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Название доски *</label>
+          <input id="newBoardTitle" required type="text" placeholder="Например: Зимняя коллекция WB" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Краткое описание</label>
+          <input id="newBoardDesc" type="text" placeholder="Задачи по запуску и поставкам" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelBoardModalBtn" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Отмена</button>
+          <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Task Detail Drawer -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-50 hidden bg-slate-900/40">
+    <div class="ml-auto flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <span id="drawerTaskId" class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"></span>
+        <div class="flex items-center gap-2">
+          <button id="deleteTaskBtn" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Удалить</button>
+          <button id="closeDrawerBtn" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div>
+          <input id="drawerTitleInput" type="text" class="w-full rounded-lg border border-transparent px-2 py-1 text-lg font-bold text-slate-900 hover:border-slate-200 focus:border-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-500">Статус</label>
+            <select id="drawerStatusSelect" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold">
+              <option value="Новые">Новые</option>
+              <option value="В работе">В работе</option>
+              <option value="На проверке">На проверке</option>
+              <option value="Готово">Готово</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-500">Приоритет</label>
+            <select id="drawerPrioritySelect" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold">
+              <option value="Критический">Критический</option>
+              <option value="Высокий">Высокий</option>
+              <option value="Средний">Средний</option>
+              <option value="Низкий">Низкий</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-500">Исполнитель</label>
+            <select id="drawerAssigneeSelect" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-500">Дедлайн</label>
+            <input id="drawerDeadlineInput" type="date" class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold" />
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-purple-200 bg-purple-50/60 p-3.5">
+          <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-purple-700">Данные Wildberries (демо API)</div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <span class="text-slate-500">Артикул:</span>
+              <input id="drawerSkuInput" type="text" class="mt-0.5 w-full rounded-lg border border-purple-200 bg-white px-2 py-1 font-medium text-slate-800" />
+            </div>
+            <div>
+              <span class="text-slate-500">Остаток:</span>
+              <div id="drawerStockText" class="mt-1.5 font-semibold text-slate-900"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Описание</label>
+          <textarea id="drawerDescInput" rows="3" class="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <div class="mb-2 text-xs font-semibold text-slate-700">Комментарии (<span id="drawerCommentsCount">0</span>)</div>
+          <div id="drawerCommentsList" class="space-y-2.5 mb-3"></div>
+          <form id="commentForm" class="flex gap-2">
+            <input id="commentInput" type="text" placeholder="Написать комментарий..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+            <button type="submit" class="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Отправить</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'wb_flow_mvp_v1';
+    const STATUSES = ['Новые', 'В работе', 'На проверке', 'Готово'];
+    const TEAM = ['Анна Волкова', 'Илья Морозов', 'Елена Соколова', 'Дмитрий Фролов'];
+
+    const DEFAULT_STATE = {
+      currentUser: null, // { name, role: 'admin' | 'manager' }
+      activeBoardId: 'b1',
+      viewMode: 'table', // 'table' | 'kanban'
+      boards: [
+        { id: 'b1', title: 'Запуск новинок WB', desc: 'Вывод новых SKU, карточки и первая поставка' },
+        { id: 'b2', title: 'Контент и карточки', desc: 'Инфографика, SEO-описания и ответы на отзывы' },
+        { id: 'b3', title: 'Поставки на склад', desc: 'Контроль остатков и отгрузки на Коледино / Электросталь' }
+      ],
+      tasks: [
+        {
+          id: 'WB-101', boardId: 'b1', title: 'Согласовать главную обложку термокружки',
+          desc: 'Подготовить 2 варианта первого слайда с акцентом на удержание тепла 12 часов.',
+          status: 'В работе', priority: 'Высокий', assignee: 'Елена Соколова',
+          deadline: '2026-11-28', sku: 'WB-48291044', stock: 18,
+          comments: [{ author: 'Анна Волкова', text: 'Нужен более контрастный заголовок для мобильной выдачи.', time: '29.11, 14:20' }]
+        },
+        {
+          id: 'WB-102', boardId: 'b1', title: 'Заполнить характеристики в ЛК селлера',
+          desc: 'Проверить габариты упаковки и состав материала перед созданием поставки.',
+          status: 'Новые', priority: 'Средний', assignee: 'Илья Морозов',
+          deadline: '2026-12-03', sku: 'WB-48291044', stock: 18,
+          comments: []
+        },
+        {
+          id: 'WB-103', boardId: 'b1', title: 'Проверить баркоды и маркировку коробов',
+          desc: 'Сверить сгенерированные ШК с требованиями склада Коледино.',
+          status: 'На проверке', priority: 'Критический', assignee: 'Дмитрий Фролов',
+          deadline: '2026-11-29', sku: 'WB-99120411', stock: 0,
+          comments: []
+        },
+        {
+          id: 'WB-104', boardId: 'b1', title: 'Настроить базовую авторекламу на поиск',
+          desc: 'Запустить тестовый бюджет 1500 ₽/день на высокочастотные ключи.',
+          status: 'Готово', priority: 'Низкий', assignee: 'Илья Морозов',
+          deadline: '2026-12-05', sku: 'WB-31002941', stock: 145,
+          comments: []
+        },
+        {
+          id: 'WB-201', boardId: 'b2', title: 'Обновить SEO-описание набора органайзеров',
+          desc: 'Добавить ключевые запросы из последнего отчёта аналитики.',
+          status: 'В работе', priority: 'Высокий', assignee: 'Илья Морозов',
+          deadline: '2026-12-02', sku: 'WB-77210488', stock: 64,
+          comments: []
+        },
+        {
+          id: 'WB-202', boardId: 'b2', title: 'Снять короткое видео 9:16 для карточки',
+          desc: 'Показать вместимость и молнии крупным планом.',
+          status: 'Новые', priority: 'Средний', assignee: 'Елена Соколова',
+          deadline: '2026-12-06', sku: 'WB-77210488', stock: 64,
+          comments: []
+        },
+        {
+          id: 'WB-301', boardId: 'b3', title: 'Сформировать поставку 200 шт. в Электросталь',
+          desc: 'Остаток на складе падает ниже порога на 7 дней.',
+          status: 'В работе', priority: 'Критический', assignee: 'Илья Морозов',
+          deadline: '2026-11-27', sku: 'WB-55201933', stock: 9,
+          comments: [{ author: 'Илья Морозов', text: 'Слот на 01.12 забронирован.', time: '30.11, 10:05' }]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeTaskId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function isOverdue(task) {
+      if (!task.deadline || task.status === 'Готово') return false;
+      const today = new Date().toISOString().slice(0, 10);
+      return task.deadline < today;
+    }
+
+    function statusBadgeClass(status) {
+      switch (status) {
+        case 'Новые': return 'bg-slate-100 text-slate-700';
+        case 'В работе': return 'bg-indigo-100 text-indigo-700';
+        case 'На проверке': return 'bg-amber-100 text-amber-800';
+        case 'Готово': return 'bg-emerald-100 text-emerald-700';
+        default: return 'bg-slate-100 text-slate-700';
+      }
+    }
+
+    function priorityBadgeClass(priority) {
+      switch (priority) {
+        case 'Критический': return 'bg-rose-100 text-rose-700';
+        case 'Высокий': return 'bg-orange-100 text-orange-700';
+        case 'Средний': return 'bg-sky-100 text-sky-700';
+        case 'Низкий': return 'bg-slate-100 text-slate-600';
+        default: return 'bg-slate-100 text-slate-600';
+      }
+    }
+
+    function populateTeamSelects() {
+      const selects = ['filterAssignee', 'newTaskAssignee', 'drawerAssigneeSelect'];
+      selects.forEach((id) => {
+        const sel = document.getElementById(id);
+        const current = sel.value;
+        sel.innerHTML = id === 'filterAssignee' ? '<option value="all">Все исполнители</option>' : '';
+        TEAM.forEach((member) => {
+          const opt = document.createElement('option');
+          opt.value = member;
+          opt.textContent = member;
+          sel.appendChild(opt);
+        });
+        if (current) sel.value = current;
+      });
+    }
+
+    function getFilteredTasks() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const st = document.getElementById('filterStatus').value;
+      const pr = document.getElementById('filterPriority').value;
+      const asg = document.getElementById('filterAssignee').value;
+      const onlyOverdue = document.getElementById('filterOverdue').checked;
+      const onlyMine = document.getElementById('filterMyTasks').checked;
+
+      return state.tasks.filter((t) => {
+        if (t.boardId !== state.activeBoardId) return false;
+        if (q && !t.title.toLowerCase().includes(q) && !(t.sku || '').toLowerCase().includes(q)) return false;
+        if (st !== 'all' && t.status !== st) return false;
+        if (pr !== 'all' && t.priority !== pr) return false;
+        if (asg !== 'all' && t.assignee !== asg) return false;
+        if (onlyOverdue && !isOverdue(t)) return false;
+        if (onlyMine && state.currentUser && t.assignee !== state.currentUser.name) return false;
+        return true;
+      });
+    }
+
+    function render() {
+      const loginEl = document.getElementById('loginScreen');
+      const appEl = document.getElementById('appShell');
+
+      if (!state.currentUser) {
+        loginEl.classList.remove('hidden');
+        appEl.classList.add('hidden');
+        return;
+      }
+
+      loginEl.classList.add('hidden');
+      appEl.classList.remove('hidden');
+
+      const isAdmin = state.currentUser.role === 'admin';
+      document.getElementById('currentUserName').textContent = state.currentUser.name;
+      document.getElementById('currentUserRole').textContent = isAdmin ? 'Руководитель (Админ)' : 'Менеджер (Сотрудник)';
+      document.getElementById('mobileRoleBadge').textContent = isAdmin ? 'Админ' : 'Сотрудник';
+
+      document.getElementById('newBoardBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('syncWbBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('deleteTaskBtn').classList.toggle('hidden', !isAdmin);
+
+      // Sidebar boards
+      const boardListEl = document.getElementById('boardList');
+      boardListEl.innerHTML = '';
+      state.boards.forEach((b) => {
+        const btn = document.createElement('button');
+        const active = b.id === state.activeBoardId;
+        btn.className = `w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition ${active ? 'bg-white/15 text-white font-semibold shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`;
+        const count = state.tasks.filter((t) => t.boardId === b.id).length;
+        btn.innerHTML = `<span class="truncate">${b.title}</span><span class="ml-2 rounded-full px-2 py-0.5 text-xs ${active ? 'bg-[#00A9A5] text-white' : 'bg-white/10 text-slate-300'}">${count}</span>`;
+        btn.addEventListener('click', () => {
+          state.activeBoardId = b.id;
+          saveState();
+          closeMobileSidebar();
+          render();
+        });
+        boardListEl.appendChild(btn);
+      });
+
+      const activeBoard = state.boards.find((b) => b.id === state.activeBoardId) || state.boards[0];
+      if (!activeBoard) return;
+      state.activeBoardId = activeBoard.id;
+
+      const boardTasks = state.tasks.filter((t) => t.boardId === activeBoard.id);
+      document.getElementById('kpiTotal').textContent = boardTasks.length;
+      document.getElementById('kpiInProgress').textContent = boardTasks.filter((t) => t.status === 'В работе').length;
+      document.getElementById('kpiOverdue').textContent = boardTasks.filter((t) => isOverdue(t)).length;
+      document.getElementById('kpiLowStock').textContent = boardTasks.filter((t) => t.stock !== undefined && t.stock <= 10).length;
+
+      const filtered = getFilteredTasks();
+      document.getElementById('boardTitle').textContent = activeBoard.title;
+      document.getElementById('boardDesc').textContent = activeBoard.desc;
+      document.getElementById('boardCountBadge').textContent = `${filtered.length} задач`;
+
+      // View switcher
+      const isTable = state.viewMode === 'table';
+      document.getElementById('viewTableBtn').className = `rounded-lg px-3 py-1.5 text-xs font-semibold transition ${isTable ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('viewKanbanBtn').className = `rounded-lg px-3 py-1.5 text-xs font-semibold transition ${!isTable ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+
+      document.getElementById('tableView').classList.toggle('hidden', !isTable);
+      document.getElementById('kanbanView').classList.toggle('hidden', isTable);
+
+      if (isTable) {
+        renderTable(filtered);
+      } else {
+        renderKanban(filtered);
+      }
+    }
+
+    function renderTable(tasks) {
+      const tbody = document.getElementById('tableBody');
+      const empty = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      if (tasks.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tasks.forEach((task) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition cursor-pointer';
+        const overdue = isOverdue(task);
+        const stockClass = task.stock === 0 ? 'text-rose-600 font-semibold' : (task.stock < 20 ? 'text-amber-600 font-semibold' : 'text-slate-700');
+
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-medium text-slate-900">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-slate-400">${task.id}</span>
+              <span>${task.title}</span>
+            </div>
+          </td>
+          <td class="px-3 py-3">
+            <select data-status-id="${task.id}" class="rounded-lg px-2 py-1 text-xs font-semibold ${statusBadgeClass(task.status)} focus:outline-none">
+              ${STATUSES.map((s) => `<option value="${s}" ${s === task.status ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </td>
+          <td class="px-3 py-3">
+            <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${priorityBadgeClass(task.priority)}">${task.priority}</span>
+          </td>
+          <td class="px-3 py-3 text-xs text-slate-700">${task.assignee}</td>
+          <td class="px-3 py-3 text-xs">
+            <span class="${overdue ? 'rounded-md bg-rose-100 px-2 py-0.5 font-semibold text-rose-700' : 'text-slate-600'}">
+              ${task.deadline || '—'}${overdue ? ' • Просрочено' : ''}
+            </span>
+          </td>
+          <td class="px-3 py-3 text-xs font-mono text-purple-700">${task.sku || '—'}</td>
+          <td class="px-3 py-3 text-xs ${stockClass}">${task.stock !== undefined ? `${task.stock} шт.` : '—'}</td>
+          <td class="px-3 py-3 text-center text-xs text-slate-500">${task.comments.length}</td>
+        `;
+
+        tr.addEventListener('click', (e) => {
+          if (e.target.tagName === 'SELECT') return;
+          openDrawer(task.id);
+        });
+
+        const statusSel = tr.querySelector(`[data-status-id="${task.id}"]`);
+        statusSel.addEventListener('change', (e) => {
+          task.status = e.target.value;
+          saveState();
+          render();
+          showToast(`Статус ${task.id}: ${task.status}`);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderKanban(tasks) {
+      const container = document.getElementById('kanbanView');
+      container.innerHTML = '';
+
+      STATUSES.forEach((status) => {
+        const colTasks = tasks.filter((t) => t.status === status);
+        const col = document.createElement('div');
+        col.className = 'kanban-col flex flex-col rounded-2xl border border-slate-200 bg-slate-100/70 p-3';
+        col.dataset.status = status;
+
+        col.innerHTML = `
+          <div class="mb-3 flex items-center justify-between px-1">
+            <span class="rounded-lg px-2.5 py-1 text-xs font-bold ${statusBadgeClass(status)}">${status}</span>
+            <span class="text-xs font-semibold text-slate-500">${colTasks.length}</span>
+          </div>
+          <div class="space-y-2.5 flex-1"></div>
+        `;
+
+        const cardsWrap = col.querySelector('div.space-y-2\\.5');
+
+        col.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          col.classList.add('drag-over');
+        });
+        col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+        col.addEventListener('drop', (e) => {
+          e.preventDefault();
+          col.classList.remove('drag-over');
+          const taskId = e.dataTransfer.getData('text/plain');
+          const moved = state.tasks.find((t) => t.id === taskId);
+          if (moved && moved.status !== status) {
+            moved.status = status;
+            saveState();
+            render();
+            showToast(`${moved.id} → ${status}`);
+          }
+        });
+
+        colTasks.forEach((task) => {
+          const overdue = isOverdue(task);
+          const card = document.createElement('div');
+          card.draggable = true;
+          card.className = 'rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm hover:shadow transition cursor-pointer';
+          card.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', task.id));
+
+          card.innerHTML = `
+            <div class="mb-1.5 flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-400">${task.id}</span>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${priorityBadgeClass(task.priority)}">${task.priority}</span>
+            </div>
+            <div class="mb-2 text-sm font-semibold text-slate-900 leading-snug">${task.title}</div>
+            <div class="mb-2 flex flex-wrap gap-1.5 text-[11px]">
+              ${task.sku ? `<span class="rounded bg-purple-50 px-1.5 py-0.5 font-mono text-purple-700">${task.sku} (${task.stock} шт.)</span>` : ''}
+              ${overdue ? '<span class="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-700">Просрочено</span>' : ''}
+            </div>
+            <div class="mb-2.5">
+              <select data-kanban-status-id="${task.id}" class="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold ${statusBadgeClass(task.status)} focus:outline-none">
+                ${STATUSES.map((st) => `<option value="${st}" ${st === task.status ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-500">
+              <span>${task.assignee}</span>
+              <span>💬 ${task.comments.length}</span>
+            </div>
+          `;
+
+          const kSelect = card.querySelector(`[data-kanban-status-id="${task.id}"]`);
+          kSelect.addEventListener('click', (e) => e.stopPropagation());
+          kSelect.addEventListener('change', (e) => {
+            task.status = e.target.value;
+            saveState();
+            render();
+            showToast(`${task.id} → ${task.status}`);
+          });
+
+          card.addEventListener('click', (e) => {
+            if (e.target.tagName === 'SELECT') return;
+            openDrawer(task.id);
+          });
+          cardsWrap.appendChild(card);
+        });
+
+        container.appendChild(col);
+      });
+    }
+
+    function openDrawer(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      activeTaskId = taskId;
+
+      document.getElementById('drawerTaskId').textContent = task.id;
+      document.getElementById('drawerTitleInput').value = task.title;
+      document.getElementById('drawerStatusSelect').value = task.status;
+      document.getElementById('drawerPrioritySelect').value = task.priority;
+      document.getElementById('drawerAssigneeSelect').value = task.assignee;
+      document.getElementById('drawerDeadlineInput').value = task.deadline || '';
+      document.getElementById('drawerSkuInput').value = task.sku || '';
+      document.getElementById('drawerStockText').textContent = task.stock !== undefined ? `${task.stock} шт.` : 'Нет данных';
+      document.getElementById('drawerDescInput').value = task.desc || '';
+
+      renderDrawerComments(task);
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+    }
+
+    function renderDrawerComments(task) {
+      document.getElementById('drawerCommentsCount').textContent = task.comments.length;
+      const list = document.getElementById('drawerCommentsList');
+      list.innerHTML = '';
+      if (task.comments.length === 0) {
+        list.innerHTML = '<div class="text-xs text-slate-400">Пока нет комментариев.</div>';
+        return;
+      }
+      task.comments.forEach((c) => {
+        const div = document.createElement('div');
+        div.className = 'rounded-xl bg-slate-50 p-3 text-xs border border-slate-100';
+        div.innerHTML = `
+          <div class="mb-1 flex justify-between font-semibold text-slate-700">
+            <span>${c.author}</span>
+            <span class="text-slate-400 font-normal">${c.time}</span>
+          </div>
+          <div class="text-slate-600">${c.text}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.add('hidden');
+    }
+
+    // Event bindings
+    document.getElementById('loginAdminBtn').addEventListener('click', () => {
+      state.currentUser = { name: 'Анна Волкова', role: 'admin' };
+      saveState();
+      render();
+    });
+
+    document.getElementById('loginManagerBtn').addEventListener('click', () => {
+      state.currentUser = { name: 'Илья Морозов', role: 'manager' };
+      saveState();
+      render();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      state.currentUser = null;
+      saveState();
+      render();
+    });
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      const current = state.currentUser;
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      state.currentUser = current;
+      saveState();
+      render();
+      showToast('Демо-данные восстановлены');
+    });
+
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.remove('hidden');
+    });
+    document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+    document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+
+    document.getElementById('viewTableBtn').addEventListener('click', () => {
+      state.viewMode = 'table';
+      saveState();
+      render();
+    });
+    document.getElementById('viewKanbanBtn').addEventListener('click', () => {
+      state.viewMode = 'kanban';
+      saveState();
+      render();
+    });
+
+    ['searchInput', 'filterStatus', 'filterPriority', 'filterAssignee', 'filterOverdue', 'filterMyTasks'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', render);
+      document.getElementById(id).addEventListener('change', render);
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = getFilteredTasks();
+      const header = ['ID', 'Задача', 'Статус', 'Приоритет', 'Исполнитель', 'Дедлайн', 'Артикул WB', 'Остаток WB'];
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csvLines = [
+        header.map(esc).join(';'),
+        ...rows.map((t) => [t.id, t.title, t.status, t.priority, t.assignee, t.deadline || '', t.sku || '', t.stock ?? ''].map(esc).join(';'))
+      ];
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wb_flow_${state.activeBoardId}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Выгружено задач в CSV: ${rows.length}`);
+    });
+
+    document.getElementById('syncWbBtn').addEventListener('click', () => {
+      let updated = 0;
+      state.tasks.forEach((t) => {
+        if (t.sku) {
+          const delta = Math.floor(Math.random() * 11) - 4;
+          t.stock = Math.max(0, (t.stock || 20) + delta);
+          updated += 1;
+        }
+      });
+      saveState();
+      render();
+      showToast(`Синхронизация WB (демо): обновлено ${updated} SKU`);
+    });
+
+    // Modals
+    const taskModal = document.getElementById('taskModal');
+    document.getElementById('addTaskBtn').addEventListener('click', () => {
+      taskModal.classList.remove('hidden');
+      taskModal.classList.add('flex');
+    });
+    ['closeTaskModalBtn', 'cancelTaskModalBtn'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', () => {
+        taskModal.classList.add('hidden');
+        taskModal.classList.remove('flex');
+      });
+    });
+
+    document.getElementById('createTaskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('newTaskTitle').value.trim();
+      if (!title) return;
+      const newTask = {
+        id: `WB-${Math.floor(300 + Math.random() * 699)}`,
+        boardId: state.activeBoardId,
+        title,
+        desc: document.getElementById('newTaskDesc').value.trim(),
+        status: 'Новые',
+        priority: document.getElementById('newTaskPriority').value,
+        assignee: document.getElementById('newTaskAssignee').value,
+        deadline: document.getElementById('newTaskDeadline').value,
+        sku: document.getElementById('newTaskSku').value.trim(),
+        stock: document.getElementById('newTaskSku').value.trim() ? Math.floor(Math.random() * 80) + 5 : undefined,
+        comments: []
+      };
+      state.tasks.unshift(newTask);
+      saveState();
+      e.target.reset();
+      taskModal.classList.add('hidden');
+      taskModal.classList.remove('flex');
+      render();
+      showToast(`Задача ${newTask.id} создана`);
+    });
+
+    const boardModal = document.getElementById('boardModal');
+    document.getElementById('newBoardBtn').addEventListener('click', () => {
+      boardModal.classList.remove('hidden');
+      boardModal.classList.add('flex');
+    });
+    ['closeBoardModalBtn', 'cancelBoardModalBtn'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', () => {
+        boardModal.classList.add('hidden');
+        boardModal.classList.remove('flex');
+      });
+    });
+
+    document.getElementById('createBoardForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('newBoardTitle').value.trim();
+      if (!title) return;
+      const newBoard = {
+        id: `b-${Date.now()}`,
+        title,
+        desc: document.getElementById('newBoardDesc').value.trim() || 'Рабочая доска проекта'
+      };
+      state.boards.push(newBoard);
+      state.activeBoardId = newBoard.id;
+      saveState();
+      e.target.reset();
+      boardModal.classList.add('hidden');
+      boardModal.classList.remove('flex');
+      render();
+      showToast(`Доска «${newBoard.title}» создана`);
+    });
+
+    // Drawer edits
+    document.getElementById('closeDrawerBtn').addEventListener('click', () => {
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      activeTaskId = null;
+    });
+
+    const drawerBindings = [
+      ['drawerTitleInput', 'title'],
+      ['drawerStatusSelect', 'status'],
+      ['drawerPrioritySelect', 'priority'],
+      ['drawerAssigneeSelect', 'assignee'],
+      ['drawerDeadlineInput', 'deadline'],
+      ['drawerSkuInput', 'sku'],
+      ['drawerDescInput', 'desc']
+    ];
+    drawerBindings.forEach(([elId, field]) => {
+      document.getElementById(elId).addEventListener('change', (e) => {
+        const task = state.tasks.find((t) => t.id === activeTaskId);
+        if (!task) return;
+        task[field] = e.target.value;
+        saveState();
+        render();
+      });
+    });
+
+    document.getElementById('deleteTaskBtn').addEventListener('click', () => {
+      if (!activeTaskId) return;
+      state.tasks = state.tasks.filter((t) => t.id !== activeTaskId);
+      saveState();
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      activeTaskId = null;
+      render();
+      showToast('Задача удалена');
+    });
+
+    document.getElementById('commentForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('commentInput');
+      const text = input.value.trim();
+      const task = state.tasks.find((t) => t.id === activeTaskId);
+      if (!text || !task || !state.currentUser) return;
+      const now = new Date();
+      const time = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      task.comments.push({ author: state.currentUser.name, text, time });
+      input.value = '';
+      saveState();
+      renderDrawerComments(task);
+      render();
+    });
+
+    populateTeamSelects();
+    render();
+  </script>
+</body>
+</html>
